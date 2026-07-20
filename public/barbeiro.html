@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel do Barbeiro</title>
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div>
+    <h1><span class="icone">&#9986;</span> Painel do Barbeiro</h1>
+    <div class="sub" id="saudacao"></div>
+  </div>
+  <button class="btn secundario mini" onclick="sair()">Sair</button>
+</header>
+
+<div class="container">
+  <div class="msg" id="msg"></div>
+
+  <div class="abas">
+    <div class="aba ativa" data-aba="agenda" onclick="trocarAba('agenda')">Agenda do dia</div>
+    <div class="aba" data-aba="faturamento" onclick="trocarAba('faturamento')">Faturamento e comissão</div>
+    <div class="aba" data-aba="vendas" onclick="trocarAba('vendas')">Vender produto</div>
+  </div>
+
+  <!-- Agenda -->
+  <div id="aba-agenda">
+    <div class="card">
+      <div class="linha-flex">
+        <div><label>Data</label><input type="date" id="inpDataAgenda"></div>
+        <button class="btn" onclick="carregarAgenda()">Ver agenda</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Clientes do dia <span id="qtdDia" class="suave"></span></h2>
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Hora</th><th>Cliente</th><th>Telefone</th><th>Serviço</th><th>Valor</th><th>Sinal</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="tbAgenda"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Faturamento -->
+  <div id="aba-faturamento" style="display:none">
+    <div class="card">
+      <div class="linha-flex">
+        <div><label>De</label><input type="date" id="inpIni"></div>
+        <div><label>Até</label><input type="date" id="inpFim"></div>
+        <button class="btn" onclick="carregarFaturamento()">Aplicar</button>
+      </div>
+    </div>
+    <div class="grid grid-4" style="margin-bottom:16px">
+      <div class="stat"><div class="rotulo">Faturamento total</div><div class="valor ouro" id="stTotal">—</div></div>
+      <div class="stat"><div class="rotulo">Minha comissão</div><div class="valor verde" id="stComissao">—</div></div>
+      <div class="stat"><div class="rotulo">Serviços concluídos</div><div class="valor" id="stServicos">—</div></div>
+      <div class="stat"><div class="rotulo">Produtos vendidos</div><div class="valor" id="stProdutos">—</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>Serviços realizados</h2>
+        <div class="tabela-scroll"><table>
+          <thead><tr><th>Serviço</th><th>Qtd</th><th>Total</th></tr></thead>
+          <tbody id="tbServicos"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>Produtos vendidos</h2>
+        <div class="tabela-scroll"><table>
+          <thead><tr><th>Produto</th><th>Qtd</th><th>Total</th></tr></thead>
+          <tbody id="tbProdutos"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vendas -->
+  <div id="aba-vendas" style="display:none">
+    <div class="card">
+      <h2>Registrar venda de produto</h2>
+      <div class="linha-flex">
+        <div><label>Produto</label><select id="selProduto"></select></div>
+        <div><label>Quantidade</label><input type="number" id="inpQtd" value="1" min="1"></div>
+        <button class="btn" onclick="vender()">Registrar venda</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/util.js"></script>
+<script>
+const usuario = exigirLogin('barbeiro');
+const msg = document.getElementById('msg');
+document.getElementById('saudacao').textContent = 'Olá, ' + usuario.nome;
+
+function trocarAba(nome) {
+  document.querySelectorAll('.aba').forEach(a => a.classList.toggle('ativa', a.dataset.aba === nome));
+  ['agenda','faturamento','vendas'].forEach(a =>
+    document.getElementById('aba-' + a).style.display = a === nome ? '' : 'none');
+  if (nome === 'faturamento') carregarFaturamento();
+  if (nome === 'vendas') carregarProdutos();
+}
+
+async function carregarAgenda() {
+  const data = document.getElementById('inpDataAgenda').value;
+  const rows = await api('/barbeiro/agenda?data=' + data);
+  document.getElementById('qtdDia').textContent = `(${rows.length} agendamento${rows.length === 1 ? '' : 's'})`;
+  document.getElementById('tbAgenda').innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td><strong>${r.hora}</strong></td>
+      <td>${esc(r.cliente_nome)}</td>
+      <td>${esc(r.cliente_telefone)}</td>
+      <td>${esc(r.servico)}</td>
+      <td>${moeda(r.preco_total)}</td>
+      <td>${r.sinal_pago ? '<span class="badge confirmado">Pago ' + moeda(r.sinal_valor) + '</span>' : '<span class="badge pendente_pagamento">Pendente</span>'}</td>
+      <td><span class="badge ${r.status}">${rotuloStatus(r.status)}</span></td>
+      <td>${r.status === 'confirmado' ? `
+        <button class="btn mini sucesso" onclick="mudarStatus(${r.id},'concluido')">Concluir</button>
+        <button class="btn mini secundario" onclick="mudarStatus(${r.id},'nao_compareceu')">Faltou</button>
+        <button class="btn mini perigo" onclick="mudarStatus(${r.id},'cancelado')">Cancelar</button>` : ''}
+      </td>
+    </tr>`).join('') : '<tr><td colspan="8" class="suave">Nenhum cliente nesta data.</td></tr>';
+}
+
+async function mudarStatus(id, status) {
+  try {
+    await api(`/barbeiro/agendamentos/${id}/status`, { method: 'PATCH', body: { status } });
+    mostrarMsg(msg, 'Status atualizado!', 'ok');
+    carregarAgenda();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+async function carregarFaturamento() {
+  const ini = document.getElementById('inpIni').value;
+  const fim = document.getElementById('inpFim').value;
+  const f = await api(`/barbeiro/faturamento?inicio=${ini}&fim=${fim}`);
+  document.getElementById('stTotal').textContent = moeda(f.faturamento_total);
+  document.getElementById('stComissao').textContent = moeda(f.comissao_valor) + ` (${f.comissao_pct}%)`;
+  document.getElementById('stServicos').textContent = f.servicos.qtd;
+  document.getElementById('stProdutos').textContent = f.produtos.qtd;
+  document.getElementById('tbServicos').innerHTML = f.servicos.detalhe.length
+    ? f.servicos.detalhe.map(d => `<tr><td>${esc(d.nome)}</td><td>${d.qtd}</td><td>${moeda(d.total)}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="suave">Nenhum serviço no período.</td></tr>';
+  document.getElementById('tbProdutos').innerHTML = f.produtos.detalhe.length
+    ? f.produtos.detalhe.map(d => `<tr><td>${esc(d.nome)}</td><td>${d.qtd}</td><td>${moeda(d.total)}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="suave">Nenhuma venda no período.</td></tr>';
+}
+
+async function carregarProdutos() {
+  const produtos = await api('/barbeiro/produtos');
+  document.getElementById('selProduto').innerHTML = produtos
+    .map(p => `<option value="${p.id}">${esc(p.nome)} — ${moeda(p.preco)} (${p.estoque} em estoque)</option>`).join('');
+}
+
+async function vender() {
+  if (!document.getElementById('selProduto').value) {
+    return mostrarMsg(msg, 'Nenhum produto disponível para venda.', 'erro');
+  }
+  try {
+    const r = await api('/barbeiro/vendas', {
+      method: 'POST',
+      body: {
+        produto_id: Number(document.getElementById('selProduto').value),
+        quantidade: Number(document.getElementById('inpQtd').value),
+      },
+    });
+    mostrarMsg(msg, 'Venda registrada! Total: ' + moeda(r.total), 'ok');
+    carregarProdutos();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+// Inicialização
+const hoje = hojeISO();
+document.getElementById('inpDataAgenda').value = hoje;
+document.getElementById('inpIni').value = hoje.slice(0, 8) + '01';
+document.getElementById('inpFim').value = hoje;
+carregarAgenda();
+</script>
+</body>
+</html>

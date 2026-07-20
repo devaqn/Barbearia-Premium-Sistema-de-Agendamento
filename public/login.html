@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — Barbearia</title>
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<div class="container" style="max-width:420px; padding-top:8vh">
+  <div class="card">
+    <h2 style="text-align:center">&#9986; Área restrita</h2>
+    <p class="suave centro">Acesso para barbeiros e administrador</p>
+    <div class="msg" id="msg"></div>
+    <label>E-mail</label>
+    <input id="inpEmail" type="email" placeholder="voce@barbearia.com">
+    <label>Senha</label>
+    <input id="inpSenha" type="password" placeholder="********">
+    <div class="mt">
+      <button class="btn" style="width:100%" onclick="entrar()">Entrar</button>
+    </div>
+    <p class="suave centro mt"><a href="/" style="color:var(--dourado-claro)">&larr; Voltar para agendamento</a></p>
+  </div>
+</div>
+<script src="/js/util.js"></script>
+<script>
+// Sessão anterior (possivelmente vencida) não deve interferir no login
+localStorage.removeItem('token');
+localStorage.removeItem('usuario');
+
+async function entrar() {
+  try {
+    const r = await api('/conta/login', {
+      method: 'POST',
+      body: {
+        email: document.getElementById('inpEmail').value.trim(),
+        senha: document.getElementById('inpSenha').value,
+      },
+    });
+    localStorage.setItem('token', r.token);
+    localStorage.setItem('usuario', JSON.stringify(r.usuario));
+    window.location.href = r.usuario.papel === 'admin' ? '/admin.html' : '/barbeiro.html';
+  } catch (e) {
+    mostrarMsg(document.getElementById('msg'), e.message, 'erro');
+  }
+}
+document.getElementById('inpSenha').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+</script>
+</body>
+</html>

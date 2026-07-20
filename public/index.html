@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agendar Horário — Barbearia</title>
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div>
+    <h1><span class="icone">&#9986;</span> <span id="nomeBarbearia">Barbearia</span></h1>
+    <div class="sub">Agende seu horário em poucos cliques</div>
+  </div>
+  <div>
+    <button class="btn secundario mini" onclick="abrirMeus()">Meus agendamentos</button>
+    <a class="btn secundario mini" href="/login.html">Área do barbeiro</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="passos" id="passos"></div>
+  <div class="msg" id="msg"></div>
+
+  <!-- Passo 1: serviço -->
+  <div class="card" id="passo1">
+    <h2>1. Escolha o serviço</h2>
+    <div class="grid grid-2" id="listaServicos"></div>
+  </div>
+
+  <!-- Passo 2: barbeiro -->
+  <div class="card" id="passo2" style="display:none">
+    <h2>2. Escolha o profissional</h2>
+    <div class="grid grid-3" id="listaBarbeiros"></div>
+  </div>
+
+  <!-- Passo 3: data e hora -->
+  <div class="card" id="passo3" style="display:none">
+    <h2>3. Escolha data e horário</h2>
+    <label>Data</label>
+    <input type="date" id="inpData">
+    <h3>Horários disponíveis</h3>
+    <div class="slots" id="listaHorarios"><span class="suave">Selecione uma data</span></div>
+  </div>
+
+  <!-- Passo 4: dados do cliente -->
+  <div class="card" id="passo4" style="display:none">
+    <h2>4. Seus dados</h2>
+    <div id="resumo" class="suave"></div>
+    <label>Nome completo *</label>
+    <input id="inpNome" placeholder="Seu nome">
+    <label>Telefone / WhatsApp *</label>
+    <input id="inpTelefone" placeholder="(11) 99999-9999">
+    <label>E-mail (opcional)</label>
+    <input id="inpEmail" type="email" placeholder="voce@email.com">
+    <div class="mt">
+      <button class="btn" id="btnAgendar" onclick="agendar()">Agendar e pagar sinal</button>
+    </div>
+  </div>
+
+  <!-- Passo 5: pagamento -->
+  <div class="card" id="passo5" style="display:none">
+    <h2>5. Pagamento do sinal</h2>
+    <p class="suave">Para garantir seu horário, pague o sinal de <strong id="valorSinal" style="color:var(--dourado-claro)"></strong> via PIX. O restante você paga na barbearia.</p>
+    <div class="pix-box mt" id="codigoPix"></div>
+    <div class="mt linha-flex">
+      <button class="btn secundario" onclick="copiarPix()">Copiar código PIX</button>
+      <button class="btn sucesso" onclick="confirmarPagamento()">Já paguei — confirmar</button>
+    </div>
+    <p class="suave mt">Ambiente de demonstração: o botão acima simula a confirmação automática que, em produção, chega pelo webhook do provedor de pagamento (Mercado Pago, por exemplo).</p>
+  </div>
+
+  <!-- Sucesso -->
+  <div class="card centro" id="passoOk" style="display:none">
+    <h2 style="color:var(--verde)">&#10004; Horário confirmado!</h2>
+    <p id="textoOk" class="suave"></p>
+    <div class="mt"><button class="btn" onclick="location.reload()">Fazer novo agendamento</button></div>
+  </div>
+
+  <!-- Meus agendamentos -->
+  <div class="card" id="cardMeus" style="display:none">
+    <h2>Meus agendamentos</h2>
+    <div class="linha-flex">
+      <div><label>Telefone usado no agendamento</label><input id="inpTelBusca" placeholder="(11) 99999-9999"></div>
+      <button class="btn" onclick="buscarMeus()">Buscar</button>
+    </div>
+    <div class="tabela-scroll mt"><table id="tabMeus" style="display:none">
+      <thead><tr><th>Data</th><th>Hora</th><th>Serviço</th><th>Barbeiro</th><th>Status</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script src="/js/util.js"></script>
+<script>
+let sel = { servico: null, barbeiro: null, data: null, hora: null };
+let pagamento = null;
+let listaServ = [];
+let listaBarb = [];
+
+const msg = document.getElementById('msg');
+
+function renderPassos(atual) {
+  document.getElementById('passos').innerHTML =
+    [1,2,3,4,5].map(i => `<div class="passo-ind ${i <= atual ? 'feito' : ''}"></div>`).join('');
+}
+
+async function init() {
+  renderPassos(1);
+  const info = await api('/publico/info');
+  document.getElementById('nomeBarbearia').textContent = info.nome_barbearia;
+  document.title = 'Agendar — ' + info.nome_barbearia;
+
+  listaServ = await api('/publico/servicos');
+  document.getElementById('listaServicos').innerHTML = listaServ.map((s, i) => `
+    <div class="opcao" onclick="escolherServico(${i}, this)">
+      <div class="nome">${esc(s.nome)}</div>
+      <div class="detalhe">${esc(s.descricao || '')} &middot; ${s.duracao_min} min</div>
+      <div class="preco">${moeda(s.preco)}</div>
+    </div>`).join('');
+
+  const inpData = document.getElementById('inpData');
+  inpData.min = hojeISO();
+  inpData.value = hojeISO();
+  inpData.addEventListener('change', carregarHorarios);
+}
+
+function escolherServico(i, el) {
+  sel.servico = listaServ[i];
+  document.querySelectorAll('#listaServicos .opcao').forEach(o => o.classList.remove('ativa'));
+  el.classList.add('ativa');
+  carregarBarbeiros();
+}
+
+async function carregarBarbeiros() {
+  renderPassos(2);
+  listaBarb = await api('/publico/barbeiros');
+  document.getElementById('passo2').style.display = '';
+  document.getElementById('listaBarbeiros').innerHTML = listaBarb.map((b, i) => `
+    <div class="opcao centro" onclick="escolherBarbeiro(${i}, this)">
+      <div style="font-size:2rem">&#128110;&#8205;&#9986;&#65039;</div>
+      <div class="nome">${esc(b.nome)}</div>
+    </div>`).join('');
+  document.getElementById('passo2').scrollIntoView({ behavior: 'smooth' });
+}
+
+function escolherBarbeiro(i, el) {
+  sel.barbeiro = listaBarb[i];
+  document.querySelectorAll('#listaBarbeiros .opcao').forEach(o => o.classList.remove('ativa'));
+  el.classList.add('ativa');
+  renderPassos(3);
+  document.getElementById('passo3').style.display = '';
+  document.getElementById('passo3').scrollIntoView({ behavior: 'smooth' });
+  carregarHorarios();
+}
+
+async function carregarHorarios() {
+  if (!sel.servico || !sel.barbeiro) return;
+  sel.data = document.getElementById('inpData').value;
+  const alvo = document.getElementById('listaHorarios');
+  alvo.innerHTML = '<span class="suave">Carregando...</span>';
+  const r = await api(`/publico/horarios?barbeiro_id=${sel.barbeiro.id}&servico_id=${sel.servico.id}&data=${sel.data}`);
+  if (!r.horarios.length) {
+    alvo.innerHTML = `<span class="suave">${r.motivo || 'Nenhum horário livre nesta data.'}</span>`;
+    return;
+  }
+  alvo.innerHTML = r.horarios.map(h => `<div class="slot" onclick="escolherHora('${h}', this)">${h}</div>`).join('');
+}
+
+function escolherHora(h, el) {
+  sel.hora = h;
+  document.querySelectorAll('.slot').forEach(s => s.classList.remove('ativa'));
+  el.classList.add('ativa');
+  renderPassos(4);
+  document.getElementById('passo4').style.display = '';
+  document.getElementById('resumo').innerHTML =
+    `<strong>${esc(sel.servico.nome)}</strong> com <strong>${esc(sel.barbeiro.nome)}</strong> em ${dataBR(sel.data)} às ${sel.hora} — ${moeda(sel.servico.preco)}`;
+  document.getElementById('passo4').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function agendar() {
+  const nome = document.getElementById('inpNome').value.trim();
+  const tel = document.getElementById('inpTelefone').value.trim();
+  if (!nome || !tel) return mostrarMsg(msg, 'Preencha nome e telefone.', 'erro');
+
+  const btn = document.getElementById('btnAgendar');
+  btn.disabled = true;
+  try {
+    pagamento = await api('/publico/agendar', {
+      method: 'POST',
+      body: {
+        cliente_nome: nome,
+        cliente_telefone: tel,
+        cliente_email: document.getElementById('inpEmail').value.trim(),
+        barbeiro_id: sel.barbeiro.id,
+        servico_id: sel.servico.id,
+        data: sel.data,
+        hora: sel.hora,
+      },
+    });
+    renderPassos(5);
+    document.getElementById('passo5').style.display = '';
+    document.getElementById('valorSinal').textContent = moeda(pagamento.sinal);
+    document.getElementById('codigoPix').textContent = pagamento.codigo_pix;
+    document.getElementById('passo5').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    mostrarMsg(msg, e.message, 'erro');
+    if (e.message.includes('ocupado')) carregarHorarios();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function copiarPix() {
+  navigator.clipboard.writeText(pagamento.codigo_pix);
+  mostrarMsg(msg, 'Código PIX copiado!', 'ok');
+}
+
+async function confirmarPagamento() {
+  try {
+    await api('/publico/pagamento/confirmar', { method: 'POST', body: { pagamento_id: pagamento.pagamento_id } });
+    ['passo1','passo2','passo3','passo4','passo5'].forEach(id => document.getElementById(id).style.display = 'none');
+    document.getElementById('passoOk').style.display = '';
+    document.getElementById('textoOk').innerHTML =
+      `${esc(sel.servico.nome)} com ${esc(sel.barbeiro.nome)}<br>${dataBR(sel.data)} às ${sel.hora}<br>Sinal pago: ${moeda(pagamento.sinal)} &middot; Restante na barbearia: ${moeda(sel.servico.preco - pagamento.sinal)}`;
+  } catch (e) {
+    mostrarMsg(msg, e.message, 'erro');
+  }
+}
+
+function abrirMeus() {
+  const c = document.getElementById('cardMeus');
+  c.style.display = c.style.display === 'none' ? '' : 'none';
+  c.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function buscarMeus() {
+  const tel = document.getElementById('inpTelBusca').value.trim();
+  if (!tel) return;
+  const rows = await api('/publico/meus-agendamentos?telefone=' + encodeURIComponent(tel));
+  const tab = document.getElementById('tabMeus');
+  tab.style.display = '';
+  tab.querySelector('tbody').innerHTML = rows.length
+    ? rows.map(r => `<tr><td>${dataBR(r.data)}</td><td>${r.hora}</td><td>${esc(r.servico)}</td><td>${esc(r.barbeiro)}</td><td><span class="badge ${r.status}">${rotuloStatus(r.status)}</span></td></tr>`).join('')
+    : '<tr><td colspan="5" class="suave">Nenhum agendamento encontrado.</td></tr>';
+}
+
+init();
+</script>
+</body>
+</html>

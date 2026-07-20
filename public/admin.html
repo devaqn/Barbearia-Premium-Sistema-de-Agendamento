@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Administrativo</title>
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div>
+    <h1><span class="icone">&#9986;</span> Painel Administrativo</h1>
+    <div class="sub" id="saudacao"></div>
+  </div>
+  <button class="btn secundario mini" onclick="sair()">Sair</button>
+</header>
+
+<div class="container">
+  <div class="msg" id="msg"></div>
+
+  <div class="abas">
+    <div class="aba ativa" data-aba="dashboard" onclick="trocarAba('dashboard')">Dashboard</div>
+    <div class="aba" data-aba="agendamentos" onclick="trocarAba('agendamentos')">Agendamentos</div>
+    <div class="aba" data-aba="funcionarios" onclick="trocarAba('funcionarios')">Funcionários</div>
+    <div class="aba" data-aba="servicos" onclick="trocarAba('servicos')">Serviços</div>
+    <div class="aba" data-aba="produtos" onclick="trocarAba('produtos')">Produtos</div>
+    <div class="aba" data-aba="config" onclick="trocarAba('config')">Configurações</div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="aba-dashboard">
+    <div class="card">
+      <div class="linha-flex">
+        <div><label>De</label><input type="date" id="inpIni"></div>
+        <div><label>Até</label><input type="date" id="inpFim"></div>
+        <button class="btn" onclick="carregarDashboard()">Aplicar</button>
+      </div>
+    </div>
+    <div class="grid grid-4" style="margin-bottom:16px">
+      <div class="stat"><div class="rotulo">Faturamento total</div><div class="valor ouro" id="stFat">—</div></div>
+      <div class="stat"><div class="rotulo">Serviços concluídos</div><div class="valor" id="stServ">—</div></div>
+      <div class="stat"><div class="rotulo">Venda de produtos</div><div class="valor" id="stProd">—</div></div>
+      <div class="stat"><div class="rotulo">Agendados p/ hoje</div><div class="valor" id="stHoje">—</div></div>
+    </div>
+    <div class="card">
+      <h2>Faturamento por dia</h2>
+      <div class="barra-grafico" id="grafico"><span class="suave">Sem dados no período</span></div>
+    </div>
+    <div class="card">
+      <h2>Faturamento e comissão por barbeiro</h2>
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Barbeiro</th><th>Serviços</th><th>Total serviços</th><th>Total produtos</th><th>Faturamento</th><th>Comissão %</th><th>Comissão R$</th></tr></thead>
+        <tbody id="tbBarbeiros"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Agendamentos -->
+  <div id="aba-agendamentos" style="display:none">
+    <div class="card">
+      <div class="linha-flex">
+        <div><label>Data</label><input type="date" id="inpDataAg"></div>
+        <button class="btn" onclick="carregarAgendamentos()">Ver</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Agendamentos do dia</h2>
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Hora</th><th>Cliente</th><th>Telefone</th><th>Barbeiro</th><th>Serviço</th><th>Valor</th><th>Sinal</th><th>Status</th></tr></thead>
+        <tbody id="tbAgendamentos"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Funcionários -->
+  <div id="aba-funcionarios" style="display:none">
+    <div class="card">
+      <h2>Novo barbeiro</h2>
+      <div class="linha-flex">
+        <div><label>Nome</label><input id="fNome"></div>
+        <div><label>E-mail</label><input id="fEmail" type="email"></div>
+        <div><label>Senha</label><input id="fSenha" type="password"></div>
+        <div><label>Comissão %</label><input id="fComissao" type="number" value="50" min="0" max="100"></div>
+        <button class="btn" onclick="criarFuncionario()">Cadastrar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Equipe</h2>
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Comissão %</th><th>Horário</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="tbFuncionarios"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Serviços -->
+  <div id="aba-servicos" style="display:none">
+    <div class="card">
+      <h2>Novo serviço</h2>
+      <div class="linha-flex">
+        <div><label>Nome</label><input id="sNome"></div>
+        <div><label>Preço R$</label><input id="sPreco" type="number" step="0.01" min="0"></div>
+        <div><label>Duração (min)</label><input id="sDuracao" type="number" value="30" min="5" step="5"></div>
+        <button class="btn" onclick="criarServico()">Cadastrar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Serviços</h2>
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Nome</th><th>Preço</th><th>Duração</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="tbServicos"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Produtos -->
+  <div id="aba-produtos" style="display:none">
+    <div class="card">
+      <h2>Novo produto</h2>
+      <div class="linha-flex">
+        <div><label>Nome</label><input id="pNome"></div>
+        <div><label>Preço R$</label><input id="pPreco" type="number" step="0.01" min="0"></div>
+        <div><label>Estoque</label><input id="pEstoque" type="number" value="0" min="0"></div>
+        <button class="btn" onclick="criarProduto()">Cadastrar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Produtos</h2>
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Nome</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="tbProdutos"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Configurações -->
+  <div id="aba-config" style="display:none">
+    <div class="card">
+      <h2>Configurações gerais</h2>
+      <div class="linha-flex">
+        <div><label>Nome da barbearia</label><input id="cNome"></div>
+        <div><label>Sinal (% do serviço)</label><input id="cSinal" type="number" min="0" max="100"></div>
+        <button class="btn" onclick="salvarConfig()">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/util.js"></script>
+<script>
+const usuario = exigirLogin('admin');
+const msg = document.getElementById('msg');
+document.getElementById('saudacao').textContent = 'Olá, ' + usuario.nome;
+
+function trocarAba(nome) {
+  document.querySelectorAll('.aba').forEach(a => a.classList.toggle('ativa', a.dataset.aba === nome));
+  ['dashboard','agendamentos','funcionarios','servicos','produtos','config'].forEach(a =>
+    document.getElementById('aba-' + a).style.display = a === nome ? '' : 'none');
+  ({ dashboard: carregarDashboard, agendamentos: carregarAgendamentos,
+     funcionarios: carregarFuncionarios, servicos: carregarServicos,
+     produtos: carregarProdutos, config: carregarConfig })[nome]();
+}
+
+// ---- Dashboard ----
+async function carregarDashboard() {
+  const ini = document.getElementById('inpIni').value;
+  const fim = document.getElementById('inpFim').value;
+  const d = await api(`/admin/dashboard?inicio=${ini}&fim=${fim}`);
+  document.getElementById('stFat').textContent = moeda(d.faturamento_total);
+  document.getElementById('stServ').textContent = `${d.servicos.qtd} (${moeda(d.servicos.total)})`;
+  document.getElementById('stProd').textContent = `${d.produtos.qtd} (${moeda(d.produtos.total)})`;
+  document.getElementById('stHoje').textContent = d.agendamentos_hoje;
+
+  const graf = document.getElementById('grafico');
+  if (d.por_dia.length) {
+    const max = Math.max(...d.por_dia.map(x => x.total));
+    graf.innerHTML = d.por_dia.map(x =>
+      `<div class="barra" style="height:${Math.max(3, (x.total / max) * 100)}%" title="${dataBR(x.data)}: ${moeda(x.total)}">
+         <span class="dica">${x.data.slice(8)}/${x.data.slice(5,7)}</span></div>`).join('');
+  } else {
+    graf.innerHTML = '<span class="suave">Sem dados no período</span>';
+  }
+
+  document.getElementById('tbBarbeiros').innerHTML = d.por_barbeiro.map(b => `
+    <tr><td>${esc(b.nome)}</td><td>${b.qtd_servicos}</td><td>${moeda(b.total_servicos)}</td>
+        <td>${moeda(b.total_produtos)}</td><td><strong>${moeda(b.faturamento)}</strong></td>
+        <td>${b.comissao_pct}%</td><td style="color:var(--verde)"><strong>${moeda(b.comissao)}</strong></td></tr>`).join('');
+}
+
+// ---- Agendamentos ----
+async function carregarAgendamentos() {
+  const data = document.getElementById('inpDataAg').value;
+  const rows = await api('/admin/agendamentos?data=' + data);
+  document.getElementById('tbAgendamentos').innerHTML = rows.length ? rows.map(r => `
+    <tr><td><strong>${r.hora}</strong></td><td>${esc(r.cliente_nome)}</td><td>${esc(r.cliente_telefone)}</td>
+        <td>${esc(r.barbeiro)}</td><td>${esc(r.servico)}</td><td>${moeda(r.preco_total)}</td>
+        <td>${r.sinal_pago ? moeda(r.sinal_valor) : '<span class="suave">pendente</span>'}</td>
+        <td><span class="badge ${r.status}">${rotuloStatus(r.status)}</span></td></tr>`).join('')
+    : '<tr><td colspan="8" class="suave">Nenhum agendamento nesta data.</td></tr>';
+}
+
+// ---- Funcionários ----
+async function carregarFuncionarios() {
+  const rows = await api('/admin/funcionarios');
+  document.getElementById('tbFuncionarios').innerHTML = rows.map(f => `
+    <tr><td>${esc(f.nome)}</td><td>${esc(f.email)}</td><td>${f.papel}</td>
+        <td>${f.papel === 'barbeiro' ? `<input type="number" style="width:70px" value="${f.comissao_pct}" min="0" max="100"
+              onchange="editarFuncionario(${f.id}, { comissao_pct: this.value })">` : '—'}</td>
+        <td>${f.hora_inicio}–${f.hora_fim}</td>
+        <td><span class="badge ${f.ativo ? 'confirmado' : 'cancelado'}">${f.ativo ? 'Ativo' : 'Inativo'}</span></td>
+        <td>${f.papel === 'barbeiro' ? `<button class="btn mini ${f.ativo ? 'perigo' : 'sucesso'}"
+              onclick="editarFuncionario(${f.id}, { ativo: ${f.ativo ? 0 : 1} })">${f.ativo ? 'Desativar' : 'Ativar'}</button>` : ''}</td></tr>`).join('');
+}
+
+async function criarFuncionario() {
+  try {
+    await api('/admin/funcionarios', { method: 'POST', body: {
+      nome: document.getElementById('fNome').value.trim(),
+      email: document.getElementById('fEmail').value.trim(),
+      senha: document.getElementById('fSenha').value,
+      comissao_pct: document.getElementById('fComissao').value,
+    }});
+    mostrarMsg(msg, 'Barbeiro cadastrado!', 'ok');
+    ['fNome','fEmail','fSenha'].forEach(id => document.getElementById(id).value = '');
+    carregarFuncionarios();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+async function editarFuncionario(id, body) {
+  try {
+    await api('/admin/funcionarios/' + id, { method: 'PATCH', body });
+    mostrarMsg(msg, 'Atualizado!', 'ok');
+    carregarFuncionarios();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+// ---- Serviços ----
+async function carregarServicos() {
+  const rows = await api('/admin/servicos');
+  document.getElementById('tbServicos').innerHTML = rows.map(s => `
+    <tr><td>${esc(s.nome)}</td>
+        <td><input type="number" style="width:90px" step="0.01" value="${s.preco}"
+             onchange="editarServico(${s.id}, { preco: this.value })"></td>
+        <td><input type="number" style="width:70px" step="5" value="${s.duracao_min}"
+             onchange="editarServico(${s.id}, { duracao_min: this.value })"> min</td>
+        <td><span class="badge ${s.ativo ? 'confirmado' : 'cancelado'}">${s.ativo ? 'Ativo' : 'Inativo'}</span></td>
+        <td><button class="btn mini ${s.ativo ? 'perigo' : 'sucesso'}"
+             onclick="editarServico(${s.id}, { ativo: ${s.ativo ? 0 : 1} })">${s.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`).join('');
+}
+
+async function criarServico() {
+  try {
+    await api('/admin/servicos', { method: 'POST', body: {
+      nome: document.getElementById('sNome').value.trim(),
+      preco: document.getElementById('sPreco').value,
+      duracao_min: document.getElementById('sDuracao').value,
+    }});
+    mostrarMsg(msg, 'Serviço cadastrado!', 'ok');
+    document.getElementById('sNome').value = '';
+    carregarServicos();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+async function editarServico(id, body) {
+  try {
+    await api('/admin/servicos/' + id, { method: 'PATCH', body });
+    mostrarMsg(msg, 'Atualizado!', 'ok');
+    carregarServicos();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+// ---- Produtos ----
+async function carregarProdutos() {
+  const rows = await api('/admin/produtos');
+  document.getElementById('tbProdutos').innerHTML = rows.map(p => `
+    <tr><td>${esc(p.nome)}</td>
+        <td><input type="number" style="width:90px" step="0.01" value="${p.preco}"
+             onchange="editarProduto(${p.id}, { preco: this.value })"></td>
+        <td><input type="number" style="width:70px" value="${p.estoque}"
+             onchange="editarProduto(${p.id}, { estoque: this.value })"></td>
+        <td><span class="badge ${p.ativo ? 'confirmado' : 'cancelado'}">${p.ativo ? 'Ativo' : 'Inativo'}</span></td>
+        <td><button class="btn mini ${p.ativo ? 'perigo' : 'sucesso'}"
+             onclick="editarProduto(${p.id}, { ativo: ${p.ativo ? 0 : 1} })">${p.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`).join('');
+}
+
+async function criarProduto() {
+  try {
+    await api('/admin/produtos', { method: 'POST', body: {
+      nome: document.getElementById('pNome').value.trim(),
+      preco: document.getElementById('pPreco').value,
+      estoque: document.getElementById('pEstoque').value,
+    }});
+    mostrarMsg(msg, 'Produto cadastrado!', 'ok');
+    document.getElementById('pNome').value = '';
+    carregarProdutos();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+async function editarProduto(id, body) {
+  try {
+    await api('/admin/produtos/' + id, { method: 'PATCH', body });
+    mostrarMsg(msg, 'Atualizado!', 'ok');
+    carregarProdutos();
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+// ---- Config ----
+async function carregarConfig() {
+  const c = await api('/admin/config');
+  document.getElementById('cNome').value = c.nome_barbearia;
+  document.getElementById('cSinal').value = c.sinal_pct;
+}
+
+async function salvarConfig() {
+  try {
+    await api('/admin/config', { method: 'PATCH', body: {
+      nome_barbearia: document.getElementById('cNome').value.trim(),
+      sinal_pct: document.getElementById('cSinal').value,
+    }});
+    mostrarMsg(msg, 'Configurações salvas!', 'ok');
+  } catch (e) { mostrarMsg(msg, e.message, 'erro'); }
+}
+
+// Inicialização
+const hoje = hojeISO();
+document.getElementById('inpIni').value = hoje.slice(0, 8) + '01';
+document.getElementById('inpFim').value = hoje;
+document.getElementById('inpDataAg').value = hoje;
+carregarDashboard();
+</script>
+</body>
+</html>
